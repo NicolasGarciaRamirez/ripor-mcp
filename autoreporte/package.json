@@ -1,0 +1,9 @@
+{
+  "name": "ripor-autoreporte",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@slack/bolt": "^4.2.1",
+    "discord.js": "^14.16.3"
+  }
+}

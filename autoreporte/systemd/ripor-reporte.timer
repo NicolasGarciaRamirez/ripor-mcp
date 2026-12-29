@@ -1,0 +1,11 @@
+[Unit]
+Description=RIPOR autoreporte - 17:30 y 23:00
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 17:30:00
+OnCalendar=Mon..Fri *-*-* 23:00:00
+Persistent=true
+Unit=ripor-reporte.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=RIPOR autoreporte - bot de mensajeria
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/nicolasgarcia/www/fiduprevisora/ripor/autoreporte
+ExecStart=/home/nicolasgarcia/.nvm/versions/node/v24.22.0/bin/node /home/nicolasgarcia/www/fiduprevisora/ripor/autoreporte/messaging_bot.mjs
+Restart=always
+RestartSec=5
+Environment=HOME=/home/nicolasgarcia
+Environment=AUTOREPORTE_ENV=/home/nicolasgarcia/www/fiduprevisora/ripor/autoreporte.env
+Environment=NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+Environment=PATH=/home/nicolasgarcia/.nvm/versions/node/v24.22.0/bin:/home/nicolasgarcia/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
