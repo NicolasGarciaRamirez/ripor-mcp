@@ -1,12 +1,14 @@
 # Autoreporte RIPOR
 
-Automatiza la preparacion del reporte diario de RIPOR a partir de las sesiones de opencode, los commits y los PRs de Azure DevOps. El guardado final en RIPOR siempre requiere una confirmacion explicita en Slack (o Discord como fallback).
+Automatiza la preparacion del reporte diario de RIPOR a partir de las sesiones de opencode, los commits y los PRs de Azure DevOps. El guardado final en RIPOR siempre requiere una confirmacion explicita en Discord (principal) o Slack (alternativa/fallback).
+
+La guia paso a paso para instalar el proyecto en otra maquina, configurar GitHub, Discord/Slack, MCP de RIPOR y elegir entre opencode, Claude Code, Codex, Cursor o un agente custom esta en [`../INSTALACION.md`](../INSTALACION.md).
 
 ## Flujo
 
-1. `prepare_report.sh` corre a las 19:00 y 23:00 (systemd) o manualmente.
-2. `collect_activity.py` lee en solo lectura la base de opencode, los commits del dia y los PRs creados por ti.
-3. El agente `reporte-automatico` valida RIPOR, redacta la descripcion, crea o reutiliza la task de Azure y llama a `preparar_reporte`.
+1. `prepare_report.sh` corre a las 17:30 y 23:00 (systemd) o manualmente.
+2. `collect_activity.py` lee en solo lectura la base de opencode (si existe), los commits del dia y los PRs creados por ti.
+3. El agente configurado en `AUTOREPORTE_AGENT` (`opencode` por defecto, o `claude`, `codex`, `cursor`, `custom`) ejecuta el rol `reporte-automatico`: valida RIPOR, redacta la descripcion, crea o reutiliza la task de Azure y llama a `preparar_reporte`.
 4. El bot envia el resumen al canal y al DM con tres botones: Confirmar, Editar, Cancelar.
 5. Al confirmar, el agente `reporte-confirmar` revalida y registra en RIPOR; luego cierra la task de Azure.
 6. El boton Editar abre un modal con la descripcion propuesta para que la ajustes antes de guardar.
@@ -15,12 +17,13 @@ El reporte no se registra solo: RIPOR exige ver el resumen y confirmar.
 
 ## Requisitos
 
-- `opencode` en `~/.opencode/bin/opencode`.
+- Un agente CLI configurado en `AUTOREPORTE_AGENT`: `opencode` (por defecto, en `~/.opencode/bin/opencode`), `claude`, `codex`, `cursor` o `custom`.
+- `ripor-mcp.mjs` en `~/ripor-mcp.mjs` con sesion iniciada (`node ~/ripor-mcp.mjs login`).
 - Python 3 (solo libreria estandar).
 - Node.js 20+ y `npm`.
 - PAT de Azure DevOps con `Work Items (Read & Write)` y `Code (Read)`.
-- App de Slack con Socket Mode, o bot de Discord como fallback.
-- El PC debe poder alcanzar `slack.com`; Discord requiere ademas confiar en la CA de Sophos si hay inspeccion SSL.
+- Bot de Discord (principal recomendado) o app de Slack con Socket Mode (alternativa/fallback).
+- El PC debe poder alcanzar `discord.com` o `slack.com`; Discord requiere ademas confiar en la CA de Sophos si hay inspeccion SSL.
 
 ## Configuracion
 
@@ -32,9 +35,21 @@ cp autoreporte.env.example autoreporte.env
 chmod 600 autoreporte.env
 ```
 
-2. Completa `autoreporte.env` (no compartas el token por chat).
+2. Completa `autoreporte.env` (no compartas el token por chat). Incluye `AUTOREPORTE_AGENT`, `AUTHOR_EMAIL`, `AUTHOR_NAME` y, si aplica, `PROJECTS_ROOT`/`OPENCODE_DB`.
 
 `autoreporte.env` esta en `.gitignore`; no lo subas ni lo compartas. El archivo `ripor/.env` anterior sigue existiendo solo para el flujo manual de Azure.
+
+### Agentes (opencode, Claude Code, Codex, Cursor o custom)
+
+- Para `opencode`, instala las plantillas de agentes con:
+
+```bash
+./autoreporte/install_opencode_agents.sh
+```
+
+- Para `claude`, `codex`, `cursor` o `custom`, el runner `autoreporte/run_agent.mjs` toma las instrucciones del rol desde `autoreporte/agents/` y las agrega al prompt; no necesitas instalar agentes de opencode.
+- Configura el MCP de RIPOR en el agente que elijas (ver `../INSTALACION.md`).
+- `AUTOREPORTE_AGENT` se puede cambiar sin tocar codigo; para volver a opencode basta dejarlo en `opencode` o quitar la variable.
 
 ### Selector de mensajeria
 
@@ -144,7 +159,7 @@ cd ~/www/fiduprevisora/ripor
 node autoreporte/check_setup.mjs
 ```
 
-Debe mostrar `OK` en el proveedor configurado (Slack o Discord), PAT de Azure con `Code (Read)`, opencode y sesion de RIPOR. Si la sesion de RIPOR aparece en `NO`, ejecuta:
+Debe mostrar `OK` en el proveedor configurado (Discord o Slack), PAT de Azure con `Code (Read)`, el agente configurado y la sesion de RIPOR. Si la sesion de RIPOR aparece en `NO`, ejecuta:
 
 ```bash
 node ~/ripor-mcp.mjs login
@@ -210,7 +225,7 @@ journalctl --user -u ripor-reporte.service -n 100 --no-pager
 - Discord REST (`discord.com`) puede funcionar aunque el WebSocket (`gateway.discord.gg`) falle por inspeccion SSL de Sophos. Para recibir botones hay que confiar en la CA de Sophos en el sistema (raiz y, si aplica, la intermedia `Sophos SSL CA_...`) y reiniciar el bot.
 - Con `MESSAGING_PROVIDER=auto` el bot de Discord arranca aunque el gateway falle en ese momento y reintenta solo. Si el gateway sigue caido, el resumen sale por Slack y se envia copia al DM de Discord.
 - Solo se reporta de lunes a viernes. Sabados, domingos y festivos se omiten; en fin de semana y festivos no se envia aviso, solo queda el log.
-- El timer corre de lunes a viernes a las 19:00 y 23:00. Si el PC arranca en fin de semana, el catch-up retrocede al viernes anterior.
+- El timer corre de lunes a viernes a las 17:30 y 23:00. Si el PC arranca en fin de semana, el catch-up retrocede al viernes anterior.
 - Despues de instalar la CA de Sophos, reinicia `ripor-bot.service`; el bot de Discord se reconecta solo.
 - Verifica el `DISCORD_CHANNEL_ID`: si el bot responde `Unknown Channel`, el ID es incorrecto o el bot no esta en ese canal.
 - WhatsApp queda pendiente para una segunda fase.

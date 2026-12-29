@@ -38,17 +38,23 @@ export function extractResult(text) {
 
 export function extractFinalText(jsonl) {
   let final = "";
+  let sawJson = false;
   for (const line of String(jsonl || "").split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       const event = JSON.parse(line);
+      sawJson = true;
       const part = event.part;
       if (part?.type === "text" && part.text) {
         final = part.text;
       }
     } catch {}
   }
-  return final.trim();
+  if (final) return final.trim();
+  if (sawJson) return "";
+  return String(jsonl || "")
+    .replace(/\x1b\[[0-9;]*m/g, "")
+    .trim();
 }
 
 export function firstSessionId(jsonl) {

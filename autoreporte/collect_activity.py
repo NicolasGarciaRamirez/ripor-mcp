@@ -24,14 +24,31 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path.home()
+REPO_ROOT = Path(__file__).resolve().parent.parent
 OPENCODE_DB = HOME / ".local/share/opencode/opencode.db"
 DEFAULT_CONFIG_ENV = HOME / ".config/ripor-autoreporte/autoreporte.env"
-LOCAL_ENV = HOME / "www/fiduprevisora/ripor/.env"
-ROOT = HOME / "www/fiduprevisora"
-STATE_DIR = HOME / ".local/state/ripor-autoreporte"
-EXCLUDE_DIRS = {ROOT / "ripor"}
-AUTHOR_EMAIL = "nicolas.garcia@linktic.com"
-AUTHOR_NAME = "Nicolas Garcia"
+LOCAL_ENV = REPO_ROOT / ".env"
+DEFAULT_PROJECTS_ROOT = HOME / "www/fiduprevisora"
+ROOT = DEFAULT_PROJECTS_ROOT
+STATE_DIR = Path(os.environ.get("AUTOREPORTE_STATE") or HOME / ".local/state/ripor-autoreporte")
+EXCLUDE_DIRS = {ROOT / "ripor", REPO_ROOT}
+AUTHOR_EMAIL = ""
+AUTHOR_NAME = ""
+CONFIG_ENV_KEYS = (
+    "AUTHOR_EMAIL",
+    "AUTHOR_NAME",
+    "PROJECTS_ROOT",
+    "OPENCODE_DB",
+    "AUTOREPORTE_STATE",
+    "AUTOREPORTE_TIMEZONE",
+    "RIPOR_PROJECT_ID",
+    "RIPOR_TASK_ID",
+    "RIPOR_TRANSPORT",
+    "AZURE_DEVOPS_PAT",
+    "AZURE_ORG",
+    "AZURE_PROJECT",
+    "AZURE_ASSIGNEE",
+)
 
 INTERESTING = re.compile(
     r"(?i)\b("
@@ -80,7 +97,7 @@ def config_path() -> Path:
     override = os.environ.get("AUTOREPORTE_ENV")
     if override:
         return Path(override)
-    local = ROOT / "ripor" / "autoreporte.env"
+    local = REPO_ROOT / "autoreporte.env"
     if local.exists():
         return local
     return DEFAULT_CONFIG_ENV
@@ -91,7 +108,45 @@ def load_config() -> dict[str, str]:
     for key, value in load_env(config_path()).items():
         if value != "":
             cfg[key] = value
+    for key in CONFIG_ENV_KEYS:
+        value = os.environ.get(key)
+        if value:
+            cfg[key] = value
     return cfg
+
+
+def git_config_value(key: str) -> str:
+    try:
+        process = subprocess.run(
+            ["git", "config", "--global", key],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        return process.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def apply_runtime_config(config: dict[str, str]) -> None:
+    global ROOT, EXCLUDE_DIRS, AUTHOR_EMAIL, AUTHOR_NAME, OPENCODE_DB, STATE_DIR
+    projects_root = config.get("PROJECTS_ROOT") or str(DEFAULT_PROJECTS_ROOT)
+    ROOT = Path(projects_root).expanduser()
+    EXCLUDE_DIRS = {ROOT / "ripor", REPO_ROOT}
+    AUTHOR_EMAIL = (
+        config.get("AUTHOR_EMAIL")
+        or git_config_value("user.email")
+        or config.get("AZURE_ASSIGNEE", "")
+    )
+    AUTHOR_NAME = config.get("AUTHOR_NAME") or git_config_value("user.name")
+    OPENCODE_DB = Path(
+        config.get("OPENCODE_DB")
+        or str(HOME / ".local/share/opencode/opencode.db")
+    ).expanduser()
+    state = config.get("AUTOREPORTE_STATE")
+    if state:
+        STATE_DIR = Path(state).expanduser()
 
 
 def redact(text: object) -> str:
@@ -350,10 +405,9 @@ def collect_commits(start: dt.datetime, end: dt.datetime) -> list[dict[str, str]
             if len(fields) != 5:
                 continue
             commit_hash, author_date, author_name, author_email, subject = fields
-            if (
-                AUTHOR_EMAIL.lower() not in author_email.lower()
-                and AUTHOR_NAME.lower() not in author_name.lower()
-            ):
+            email_match = bool(AUTHOR_EMAIL) and AUTHOR_EMAIL.lower() in author_email.lower()
+            name_match = bool(AUTHOR_NAME) and AUTHOR_NAME.lower() in author_name.lower()
+            if not (email_match or name_match):
                 continue
             if commit_hash in seen:
                 continue
@@ -519,6 +573,8 @@ def build_markdown(
 
 
 def main() -> int:
+    config = load_config()
+    apply_runtime_config(config)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", default=None, help="Fecha YYYY-MM-DD (local)")
     parser.add_argument(
@@ -528,7 +584,6 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    config = load_config()
     tz_name = config.get("AUTOREPORTE_TIMEZONE", "America/Bogota")
     date_str = args.date or dt.datetime.now(ZoneInfo(tz_name)).strftime("%Y-%m-%d")
     try:

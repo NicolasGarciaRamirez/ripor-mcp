@@ -4,6 +4,8 @@ Plantilla para pedir el reporte del día. Yo redacto la descripción con lo que 
 
 ## Defaults fijos
 
+Ajusta estos valores a tu `autoreporte.env` y valídalos con `ripor_mis_asignaciones` / `ripor_tareas_del_proyecto`:
+
 - `project_id`: 193 — 384 - PROYECTO CORE FIDUPREVISORA / CECO 0384048
 - `task_id`: 3036 — Tarea Personalizada
 - `medio_transporte`: `moto_particular` (obligatorio en el primer reporte del día si `estado_de_fecha` dice que aún no se reportó)
@@ -37,12 +39,12 @@ Si no me das evidencia, la creo en Azure con `azure-task.sh` (ver abajo).
 
 ## Azure — crear / validar Task del día
 
-Config en `.env` dentro de esta misma carpeta (no se versiona, ver `.env.example` — ojo con las comillas por el espacio en el nombre del proyecto):
+Config en `autoreporte.env` dentro de esta misma carpeta (no se versiona, ver `autoreporte.env.example` — ojo con las comillas por el espacio en el nombre del proyecto):
 ```
 AZURE_DEVOPS_PAT=tu_pat_aqui
 AZURE_ORG=Linktic
 AZURE_PROJECT="384 - CORE FIDUPREVISORA"
-AZURE_ASSIGNEE="nicolas.garcia@linktic.com"
+AZURE_ASSIGNEE="tu.correo@linktic.com"
 ```
 
 Crear tarea del día (título tipo `Octubre 1 2026`, tipo `Task`, estado `2. En Curso`, suelta, `Activity=4. Desarrollo`, `SubActividad=N/A`, `Description=Reporte diario <Titulo> - Fiduprevisora`, asignada a ti):

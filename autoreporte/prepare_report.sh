@@ -11,7 +11,7 @@ elif [ -f "$ROOT_DIR/autoreporte.env" ]; then
 else
   CONFIG_ENV="$HOME/.config/ripor-autoreporte/autoreporte.env"
 fi
-OPENCODE_BIN="${OPENCODE_BIN:-$HOME/.opencode/bin/opencode}"
+NODE_BIN="${NODE_BIN:-node}"
 TZ_NAME="America/Bogota"
 DATE=""
 PASS=""
@@ -46,6 +46,7 @@ if [ -f "$CONFIG_ENV" ]; then
   set -a
   source "$CONFIG_ENV"
   set +a
+  export AUTOREPORTE_ENV="$CONFIG_ENV"
 fi
 
 if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/ssl/certs/ca-certificates.crt ]; then
@@ -171,9 +172,8 @@ fi
 PROMPT="Fecha: $DATE. Pase: $PASS. Digest: $DIGEST_PATH. Prepara el reporte diario de RIPOR con el procedimiento normal. No registres nada. Termina con una linea RESULT_JSON: seguida del JSON en una sola linea."
 : > "$AGENT_LOG"
 log "Ejecutando agente reporte-automatico..."
-if ! "$OPENCODE_BIN" run \
+if ! "$NODE_BIN" "$SCRIPT_DIR/run_agent.mjs" \
   --agent reporte-automatico \
-  --dir "$ROOT_DIR" \
   --title "Reporte automatico $DATE pase $PASS" \
   "$PROMPT" 2>&1 | tee -a "$LOG" "$AGENT_LOG"; then
   log "El agente termino con error."
@@ -183,6 +183,7 @@ python3 - "$AGENT_LOG" "$PENDING" "$DATE" "$DIGEST_PATH" "$DIGEST_HASH" "$PASS" 
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import secrets
 import sys
@@ -271,8 +272,8 @@ payload = {
     "status": "pending",
     "nonce": nonce,
     "hours": float(result["hours"]),
-    "project_id": 193,
-    "task_id": 3036,
+    "project_id": int(os.environ.get("RIPOR_PROJECT_ID", "193")),
+    "task_id": int(os.environ.get("RIPOR_TASK_ID", "3036")),
     "description": description,
     "original_description": description,
     "edited": bool(result.get("edited", False)),

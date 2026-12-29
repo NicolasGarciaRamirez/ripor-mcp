@@ -42,7 +42,7 @@ if [ -z "${AZURE_DEVOPS_PAT:-}" ]; then
 fi
 AZURE_ORG="${AZURE_ORG:-Linktic}"
 AZURE_PROJECT="${AZURE_PROJECT:-384 - CORE FIDUPREVISORA}"
-AZURE_ASSIGNEE="${AZURE_ASSIGNEE:-nicolas.garcia@linktic.com}"
+AZURE_ASSIGNEE="${AZURE_ASSIGNEE:-$(git config --global user.email 2>/dev/null || true)}"
 
 # Proyecto URL-encoded para la API y para links
 PROJECT_ENC="384%20-%20CORE%20FIDUPREVISORA"

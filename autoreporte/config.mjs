@@ -40,8 +40,20 @@ export function loadConfig() {
   return loadEnv(CONFIG_PATH);
 }
 
+export function setting(key, config = loadConfig(), fallback = "") {
+  const envValue = process.env[key];
+  if (envValue !== undefined && envValue !== "") return envValue;
+  const configValue = config[key];
+  if (configValue !== undefined && configValue !== "") return configValue;
+  return fallback;
+}
+
+export function agentProvider(config = loadConfig()) {
+  return String(setting("AUTOREPORTE_AGENT", config, "opencode")).toLowerCase();
+}
+
 export function messagingProvider(config = loadConfig()) {
-  return String(config.MESSAGING_PROVIDER || "discord").toLowerCase();
+  return String(setting("MESSAGING_PROVIDER", config, "discord")).toLowerCase();
 }
 
 export function isSlackConfigured(config = loadConfig()) {

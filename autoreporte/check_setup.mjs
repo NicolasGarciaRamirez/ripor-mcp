@@ -2,12 +2,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { checkDiscordGateway } from "./gateway.mjs";
 import {
+  agentProvider,
   isDiscordConfigured,
   isSlackConfigured,
   loadConfig,
   messagingProvider,
+  setting,
 } from "./config.mjs";
 
 const HOME = os.homedir();
@@ -19,8 +22,58 @@ function add(name, ok, detail = "", required = true) {
   results.push({ name, ok: Boolean(ok), detail, required });
 }
 
-const opencode = process.env.OPENCODE_BIN || path.join(HOME, ".opencode/bin/opencode");
-add("opencode", fs.existsSync(opencode), opencode);
+function resolveCommand(command) {
+  const value = String(command || "").trim();
+  if (!value) return "";
+  if (value.startsWith("~/")) {
+    const expanded = path.join(HOME, value.slice(2));
+    return fs.existsSync(expanded) ? expanded : "";
+  }
+  if (value.includes("/")) {
+    return fs.existsSync(value) ? value : "";
+  }
+  const result = spawnSync("sh", ["-c", 'command -v "$1"', "sh", value], {
+    encoding: "utf8",
+  });
+  return result.status === 0 ? result.stdout.trim() : "";
+}
+
+function agentCommand(agent) {
+  if (agent === "opencode" || agent === "opencode-cli") {
+    return setting(
+      "OPENCODE_BIN",
+      config,
+      path.join(HOME, ".opencode/bin/opencode"),
+    );
+  }
+  if (agent === "claude") {
+    return setting("AUTOREPORTE_AGENT_CMD", config, "claude");
+  }
+  if (agent === "codex") {
+    return setting("AUTOREPORTE_AGENT_CMD", config, "codex");
+  }
+  if (agent === "cursor") {
+    return setting("AUTOREPORTE_AGENT_CMD", config, "cursor-agent");
+  }
+  if (agent === "custom") {
+    return setting("AUTOREPORTE_AGENT_CMD", config, "");
+  }
+  return "";
+}
+
+const agent = agentProvider(config);
+const command = agentCommand(agent);
+if (["opencode", "opencode-cli", "claude", "codex", "cursor", "custom"].includes(agent)) {
+  const resolved = resolveCommand(command);
+  const detail = !command
+    ? agent === "custom"
+      ? "falta AUTOREPORTE_AGENT_CMD"
+      : "comando no configurado"
+    : resolved || `${command} no encontrado`;
+  add(`Agente ${agent}`, Boolean(resolved), detail);
+} else {
+  add("Agente", false, `AUTOREPORTE_AGENT no válido: ${agent}`);
+}
 
 const riporSession = path.join(HOME, ".config/ripor-mcp/session.json");
 add("sesion RIPOR", fs.existsSync(riporSession), riporSession);

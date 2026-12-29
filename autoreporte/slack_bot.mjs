@@ -16,7 +16,7 @@ import {
   extractResult,
   firstSessionId,
 } from "./result_parser.mjs";
-import { runOpencode } from "./run_opencode.mjs";
+import { runAgent as executeAgent } from "./run_agent.mjs";
 
 const HOME = os.homedir();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -135,8 +135,9 @@ function splitText(text, limit = 3500) {
 
 async function runChatAgent(text) {
   const sessionId = loadChatSession();
-  const prompt = `Hoy es ${todayBogota()} (America/Bogota). Pregunta de Nicolas: ${text}`;
-  let result = await runOpencode("ripor-chat", prompt, "Chat RIPOR Slack", {
+  const owner = CONFIG.AUTHOR_NAME || "el usuario";
+  const prompt = `Hoy es ${todayBogota()} (America/Bogota). Pregunta de ${owner}: ${text}`;
+  let result = await executeAgent("ripor-chat", prompt, "Chat RIPOR Slack", {
     format: "json",
     sessionId: sessionId || null,
     timeoutMs: 300_000,
@@ -145,7 +146,7 @@ async function runChatAgent(text) {
   let answer = result.timedOut ? "" : extractFinalText(result.stdout);
   if (!answer && sessionId) {
     log("La sesión de chat falló; creando una nueva.");
-    result = await runOpencode("ripor-chat", prompt, "Chat RIPOR Slack", {
+    result = await executeAgent("ripor-chat", prompt, "Chat RIPOR Slack", {
       format: "json",
       timeoutMs: 300_000,
       log,
@@ -227,7 +228,7 @@ async function handleMention({ event, client }) {
 }
 
 async function runAgent(agent, prompt, title) {
-  const result = await runOpencode(agent, prompt, title, { log });
+  const result = await executeAgent(agent, prompt, title, { log });
   return result.stdout;
 }
 

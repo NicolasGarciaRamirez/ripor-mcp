@@ -5,12 +5,12 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/nicolasgarcia/www/fiduprevisora/ripor
-ExecStart=/bin/bash /home/nicolasgarcia/www/fiduprevisora/ripor/autoreporte/prepare_report.sh
-Environment=HOME=/home/nicolasgarcia
-Environment=AUTOREPORTE_ENV=/home/nicolasgarcia/www/fiduprevisora/ripor/autoreporte.env
+WorkingDirectory=%h/www/fiduprevisora/ripor
+ExecStart=/bin/bash %h/www/fiduprevisora/ripor/autoreporte/prepare_report.sh
+Environment=HOME=%h
+Environment=AUTOREPORTE_ENV=%h/www/fiduprevisora/ripor/autoreporte.env
 Environment=NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
-Environment=PATH=/home/nicolasgarcia/.nvm/versions/node/v24.22.0/bin:/home/nicolasgarcia/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=%h/.local/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
 Environment=AUTOREPORTE_CATCHUP=1
 StandardOutput=journal
 StandardError=journal

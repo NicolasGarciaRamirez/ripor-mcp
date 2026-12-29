@@ -21,7 +21,7 @@ import {
   editSummary,
 } from "./notify.mjs";
 import { extractResult } from "./result_parser.mjs";
-import { runOpencode } from "./run_opencode.mjs";
+import { runAgent as executeAgent } from "./run_agent.mjs";
 
 const HOME = os.homedir();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -76,7 +76,7 @@ async function deny(interaction, text) {
 }
 
 async function runAgent(agent, prompt, title) {
-  const result = await runOpencode(agent, prompt, title, { log });
+  const result = await executeAgent(agent, prompt, title, { log });
   return result.stdout;
 }
 
